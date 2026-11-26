@@ -306,6 +306,7 @@ Mail delivery (not confirmed: a real submission on 2026-11-11 returned success, 
 - FlyingPress writes `sizes="auto"` without a fallback on lazy images; browsers without `sizes=auto` support (Safari, every browser on iPhone) took the largest file. They now get `auto, (max-width: 767px) 50vw, 100vw`.
 - Checked on the cached HTML before release: home 39 attributes changed, `/oferta/panama/` 68; a second pass changes nothing.
 - **2.6.1:** in the phone copy of the FlyingPress cache (`cache_mobile` on; built with an iPhone user agent, so `wp_is_mobile()` is true) a bare `sizes="auto"` becomes `(max-width: 767px) 50vw, 100vw` without `auto`: WebKit supports `sizes=auto` and took ~3x the shown width (1152–1536 px files) on a 3x iPhone; now ~2x (768 px). The desktop copy keeps `auto` with the fallback.
+- **2.7.1:** `smaller_fallback_src()` (priority 40, after the WebP rewrite): Breakdance image elements print `src` = the full original next to `srcset`; imagesLoaded 4 (Breakdance sliders/galleries) downloads `src` to check each image, so every such photo was downloaded twice (right size + full original, 300–600 KB). When `src` is the widest `srcset` candidate it now points to the smallest candidate ≥ 768 px. Dry run on cached phone HTML: `/oferta/panama/` 14 images, `/co-zobaczyc-w-kostaryce/` 17, home 1; second pass changes nothing.
 
 ---
 

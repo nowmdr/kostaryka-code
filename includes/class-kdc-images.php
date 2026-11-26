@@ -29,9 +29,70 @@ class Kostaryka_Images
     /** Rule added in front of Breakdance's sizes on phones. */
     const MOBILE_RULE = "(max-width: 767px) 50vw, ";
 
+    /** Width the fallback src should have (what a phone usually picks from srcset). */
+    const SRC_TARGET_WIDTH = 768;
+
     public static function init()
     {
         add_filter("flying_press_optimization:after", [__CLASS__, "cap_mobile_sizes"], 20);
+        // After the WebP rewrite (30), so src and srcset hold the same URLs.
+        add_filter("flying_press_optimization:after", [__CLASS__, "smaller_fallback_src"], 40);
+    }
+
+    /**
+     * Breakdance image elements print src = the full original next to a srcset. Browsers pick
+     * from srcset, but imagesLoaded 4 (loaded by Breakdance for sliders and galleries) checks
+     * every image by downloading its src, so each such photo was downloaded twice: the right
+     * size plus the full original (300-600 KB). Point src to the srcset candidate closest to
+     * 768 px (the smallest one that is at least that wide), which phones already use.
+     *
+     * @param string $html Final page HTML.
+     * @return string
+     */
+    public static function smaller_fallback_src($html)
+    {
+        if (!is_string($html) || $html === "") {
+            return $html;
+        }
+
+        $result = preg_replace_callback(
+            "/<img\\b[^>]*>/i",
+            function ($m) {
+                $tag = $m[0];
+                if (
+                    !preg_match('/\ssrcset="([^"]+)"/i', $tag, $ss) ||
+                    !preg_match('/\ssrc="([^"]+)"/i', $tag, $sm)
+                ) {
+                    return $tag;
+                }
+                $candidates = [];
+                foreach (explode(",", $ss[1]) as $part) {
+                    if (preg_match('/^\s*(\S+)\s+(\d+)w\s*$/', $part, $c)) {
+                        $candidates[$c[1]] = (int) $c[2];
+                    }
+                }
+                $src = $sm[1];
+                // Only when src is one of the candidates and the widest one (the full file).
+                if (!isset($candidates[$src]) || $candidates[$src] < max($candidates)) {
+                    return $tag;
+                }
+                asort($candidates);
+                $pick = null;
+                foreach ($candidates as $url => $w) {
+                    if ($w >= self::SRC_TARGET_WIDTH) {
+                        $pick = $url;
+                        break;
+                    }
+                }
+                if ($pick === null || $pick === $src) {
+                    return $tag;
+                }
+                return str_replace(' src="' . $src . '"', ' src="' . $pick . '"', $tag);
+            },
+            $html
+        );
+
+        return is_string($result) ? $result : $html;
     }
 
     /**
