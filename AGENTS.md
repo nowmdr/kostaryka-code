@@ -293,3 +293,16 @@ Mail delivery (not confirmed: a real submission on 2026-11-11 returned success, 
 - Admin: the control "Punkt kadrowania" (preview, click, 4:3 frame, reset) in the media library, the media modal and the ACF gallery side panel. AJAX actions `kdc_focal_get` and `kdc_focal_set` (nonce `kdc_focal`, capability `edit_post` on the attachment). The point is saved at once.
 - Front end: on single `oferta` the plugin prints `<style id="kdc-focal">` with `object-position` rules for the photos of the trip gallery (ACF field key `field_698b550b3052d`). Selectors match the file name in `img[src]` and `a[href]` of `.ee-gallery-item`. Lightbox untouched.
 - Build: `npm run build`; the zip needs `dist/admin-focal.js`, `dist/admin-focal.css` and `includes/class-kdc-focal.php`.
+
+---
+
+## 📱 FEATURE: Lighter photos on phones (`class-kdc-images.php`)
+
+**Date:** 2026-11-26 (plugin 2.6.0)
+**Files:** [`includes/class-kdc-images.php`](includes/class-kdc-images.php) (class `Kostaryka_Images`), loaded from [`kostaryka-trip-map.php`](kostaryka-trip-map.php). PHP only, no build.
+
+- Runs on the final HTML that FlyingPress caches (filter `flying_press_optimization:after`); pages that FlyingPress does not optimise are untouched.
+- Breakdance's `sizes="(max-width: Npx) 100vw, Npx"` (and FlyingPress preload `imagesizes`) gets the rule `(max-width: 767px) 50vw, ` in front: a 3x phone picks the ~768 px file instead of 1536 px (about 2x density).
+- FlyingPress writes `sizes="auto"` without a fallback on lazy images; browsers without `sizes=auto` support (Safari, every browser on iPhone) took the largest file. They now get `auto, (max-width: 767px) 50vw, 100vw`.
+- Checked on the cached HTML before release: home 39 attributes changed, `/oferta/panama/` 68; a second pass changes nothing.
+
