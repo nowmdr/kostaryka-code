@@ -39,6 +39,35 @@ class Kostaryka_Images
         add_filter("flying_press_optimization:after", [__CLASS__, "smaller_fallback_src"], 40);
         // First thing in <head>: must run before imagesloaded.pkgd.min.js defines the global.
         add_action("wp_head", [__CLASS__, "print_lazy_guard"], 1);
+        add_action("wp_head", [__CLASS__, "print_slider_preload"], 2);
+    }
+
+    /**
+     * Native lazy loading in a slider loads a slide only when it is about to scroll into view,
+     * so while swiping the visitor saw photos appear (2.7.2 measurement in WebKit: when a
+     * slider reached the screen, 1-2 of its 4-11 photos were loaded). Owner's wish: when the
+     * visitor gets near a slider, all its slides load; nothing loads while the page header is
+     * still on screen.
+     *
+     * An IntersectionObserver watches every .swiper with a margin of one screen above and
+     * below. When a slider enters that zone, its own lazy images switch to loading="eager"
+     * (the browser starts them at once). For a slider nested in another one, only the image
+     * of its first slide is loaded with the outer slider; the rest load when the nested
+     * slider itself gets near. sizes="auto" is valid only with lazy loading, so it is replaced
+     * by the shown width in px (desktop cache copy); without that the browser would use 100vw.
+     */
+    public static function print_slider_preload()
+    {
+        if (is_admin() || (defined("KDC_SLIDER_PRELOAD_DISABLE") && KDC_SLIDER_PRELOAD_DISABLE)) {
+            return;
+        }
+        $js = <<<'JS'
+(function(){function own(sw,img){return img.closest(".swiper")===sw;}
+function eager(i){if(i.loading!=="lazy")return;var s=i.getAttribute("sizes");if(s&&/^\s*auto/i.test(s)){var w=Math.round(i.getBoundingClientRect().width||(i.parentNode&&i.parentNode.getBoundingClientRect().width)||0);i.setAttribute("sizes",w>0?w+"px":(s.replace(/^\s*auto\s*,?\s*/i,"")||"100vw"));}i.loading="eager";}
+function start(){if(!("IntersectionObserver" in window))return;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;var sw=e.target;io.unobserve(sw);Array.prototype.forEach.call(sw.querySelectorAll('img[loading="lazy"]'),function(i){if(own(sw,i))eager(i);});Array.prototype.forEach.call(sw.querySelectorAll(".swiper"),function(n){var f=n.querySelector(".swiper-slide");if(f)Array.prototype.forEach.call(f.querySelectorAll('img[loading="lazy"]'),function(i){if(own(n,i))eager(i);});});});},{rootMargin:"100% 0px"});Array.prototype.forEach.call(document.querySelectorAll(".swiper"),function(sw){io.observe(sw);});}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",start);}else{start();}})();
+JS;
+        echo "<script id=\"kdc-slider-preload\">" . $js . "</script>\n";
     }
 
     /**
