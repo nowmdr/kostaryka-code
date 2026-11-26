@@ -3,7 +3,7 @@
  * Plugin Name: Kostaryka Code
  * Plugin URI: https://kostaryka.pl
  * Description: Interaktywna mapa lokacji dla Custom Post Type "Wyprawy" z Leaflet.js i OpenStreetMap
- * Version: 2.6.1
+ * Version: 2.7.0
  * Author: Jauhien
  * Author URI: https://kostaryka.pl
  * License: GPL v2 or later
@@ -19,7 +19,7 @@ if (!defined("ABSPATH")) {
 }
 
 // Definicja stałych
-define("KOSTARYKA_TRIP_MAP_VERSION", "2.6.1");
+define("KOSTARYKA_TRIP_MAP_VERSION", "2.7.0");
 define("KOSTARYKA_TRIP_MAP_PLUGIN_DIR", plugin_dir_path(__FILE__));
 define("KOSTARYKA_TRIP_MAP_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -44,6 +44,10 @@ Kostaryka_Focal::init();
 // Lighter photos on phones: sizes rule for screens up to 767px in the cached HTML (FlyingPress)
 require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-images.php";
 Kostaryka_Images::init();
+
+// WebP copies of the media library (local Imagick; replaces Smush) + URL rewrite in cached HTML
+require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-webp.php";
+Kostaryka_Webp::init();
 
 /**
  * Główna klasa pluginu

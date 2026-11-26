@@ -306,3 +306,17 @@ Mail delivery (not confirmed: a real submission on 2026-11-11 returned success, 
 - FlyingPress writes `sizes="auto"` without a fallback on lazy images; browsers without `sizes=auto` support (Safari, every browser on iPhone) took the largest file. They now get `auto, (max-width: 767px) 50vw, 100vw`.
 - Checked on the cached HTML before release: home 39 attributes changed, `/oferta/panama/` 68; a second pass changes nothing.
 - **2.6.1:** in the phone copy of the FlyingPress cache (`cache_mobile` on; built with an iPhone user agent, so `wp_is_mobile()` is true) a bare `sizes="auto"` becomes `(max-width: 767px) 50vw, 100vw` without `auto`: WebKit supports `sizes=auto` and took ~3x the shown width (1152–1536 px files) on a 3x iPhone; now ~2x (768 px). The desktop copy keeps `auto` with the fallback.
+
+---
+
+## 🖼️ FEATURE: WebP copies of the media library (`class-kdc-webp.php`)
+
+**Date:** 2026-11-26 (plugin 2.7.0). Replaces Smush on the live site: Smush Pro has no WPMU DEV connection (no WebP ever made), and the FlyingPress build on the site has its image optimiser stubbed out.
+**Files:** [`includes/class-kdc-webp.php`](includes/class-kdc-webp.php) (class `Kostaryka_Webp`), loaded from [`kostaryka-trip-map.php`](kostaryka-trip-map.php). PHP only.
+
+- WebP files live in `wp-content/smush-webp/<path inside uploads>.webp` (legacy Smush folder name, kept to reuse the 2674 files made on 2026-11-26). Imagick, quality 72 (JPEG) / 82 (PNG), method 4, metadata stripped; kept only when ≥5 % smaller than the source, otherwise a stale copy is deleted and the source is served.
+- New uploads and regenerated images: `wp_generate_attachment_metadata` schedules the single WP-Cron event `kdc_webp_convert_attachment` (~30 s later). Daily WP-Cron `kdc_webp_daily` converts attachments without the meta `_kdc_webp_v` (25 s budget per run). `delete_attachment` removes the WebP files.
+- Serving: filter `flying_press_optimization:after` (priority 30) rewrites `uploads/*.jpg|jpeg|png` URLs in the cached HTML to the WebP URL when a smaller WebP exists; `<meta>` tags and JSON-LD are left alone (Open Graph keeps JPEG).
+- Off switch: `define('KDC_WEBP_DISABLE', true);` in `wp-config.php`.
+- Checked before release (class evaluated on the server under another name, nothing written): parses; on the cached `/oferta/panama/` it rewrote nothing yet because the 104 remaining `uploads/` images have no WebP (photos uploaded after Smush stopped, e.g. attachments 1962, 1968) and the og:image is protected — the backfill after the upload fixes that.
+
