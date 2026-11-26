@@ -1,12 +1,18 @@
 /**
  * Kostaryka cookie consent - standalone entry, loaded on every public page.
  *
- * Rule: nothing from Google is requested and no analytics cookie is written until the
- * visitor clicks "Akceptuję". "Odrzucam" (or no choice) = Google Analytics never loads.
+ * Rule: nothing from Google or Meta is requested and no analytics or marketing cookie is
+ * written until the visitor clicks "Akceptuję". One consent covers (owner decision 2026-11-26):
+ * - PixelYourSite (GA4 + Meta Pixel): held back on the server by the pys_disable_by_gdpr filter
+ *   (class-kdc-consent.php); after "Akceptuję" we call window.pys.Utils.loadPixels(), which
+ *   re-reads the filters through admin-ajax and loads the pixels without a reload;
+ * - Google Tag Manager container (data-gtm-id);
+ * - our own GA4 loader (data-ga-id), only if that field is filled.
+ * "Odrzucam" (or no choice) = none of them loads.
  * The choice is kept in the first-party cookie `kdc_consent` (strictly necessary: it only
  * remembers the choice). It expires after 180 days, then the banner asks again.
  *
- * Public API: window.kdcConsent.{ get(), has('analytics'), open() }
+ * Public API: window.kdcConsent.{ get(), has('analytics'), open(), trackLead(formName) }
  * Event: document 'kdc:consent-change' (detail: { analytics: boolean })
  * Reopen link: any element with [data-kdc-cookie-settings] or <a href="#cookie-settings">.
  */
@@ -21,9 +27,15 @@ const COOKIE_NAME = 'kdc_consent';
 const SCHEMA = 1; // bump to ask every visitor again (e.g. when a new category is added)
 const MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 const GA_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/;
+const GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/;
 
 let banner = null;
 let gaId = '';
+let gtmId = '';
+let pysActive = false;
+let trackers = false; // something non-essential is configured on the server
+let gtmLoaded = false;
+let pysLoaded = false;
 let state = null; // { v, analytics, g, t } or null = no decision yet
 let analyticsLoaded = false;
 let lastTrigger = null;
@@ -45,11 +57,11 @@ function readConsent() {
 }
 
 function writeConsent(analytics) {
-  // g = 1 when a real GA ID existed at that moment (a yes given before GA existed is not valid later)
+  // g = 1 when a tracker existed at that moment (a yes given on the preview banner is not valid later)
   const data = {
     v: SCHEMA,
     analytics: analytics,
-    g: GA_ID_PATTERN.test(gaId) ? 1 : 0,
+    g: trackers ? 1 : 0,
     t: Math.floor(Date.now() / 1000),
   };
   let cookie =
@@ -95,11 +107,65 @@ function loadAnalytics() {
   document.head.appendChild(script);
 }
 
+/* ---------------- Google Tag Manager ---------------- */
+
+function loadGtm() {
+  if (gtmLoaded || !GTM_ID_PATTERN.test(gtmId)) return;
+  gtmLoaded = true;
+
+  window.dataLayer = window.dataLayer || [];
+  // Consent Mode for the tags inside the container: the one consent covers analytics and ads.
+  window.dataLayer.push([
+    'consent',
+    'default',
+    {
+      analytics_storage: 'granted',
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'granted',
+    },
+  ]);
+  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(gtmId);
+  document.head.appendChild(script);
+}
+
+/* ---------------- PixelYourSite (GA4 + Meta Pixel) ---------------- */
+
+function loadPys() {
+  if (pysLoaded || !pysActive) return;
+  const utils = window.pys && window.pys.Utils;
+  if (utils && typeof utils.loadPixels === 'function') {
+    pysLoaded = true;
+    utils.loadPixels();
+  }
+}
+
+/* ---------------- lead events ---------------- */
+
+function trackLead(formName) {
+  if (!(state && state.analytics)) return;
+  const name = String(formName || 'form');
+  try {
+    if (typeof window.fbq === 'function') window.fbq('track', 'Lead', { content_name: name });
+    if (typeof window.gtag === 'function') window.gtag('event', 'generate_lead', { form_name: name });
+    if (gtmLoaded) {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event: 'kdc_lead', form_name: name });
+    }
+  } catch (e) {
+    /* tracking must never break the form */
+  }
+}
+
 function deleteGaCookies() {
   const names = document.cookie
     .split('; ')
     .map((part) => part.split('=')[0])
-    .filter((name) => /^_ga($|_)|^_gid$|^_gat/.test(name));
+    .filter((name) => /^_ga($|_)|^_gid$|^_gat|^_gcl_|^_fbp$|^_fbc$|^pys|^pbid$|^last_pys|^_pys/.test(name));
   if (!names.length) return;
 
   // Google may set them on the host or on any parent domain.
@@ -159,10 +225,12 @@ function decide(analytics) {
 
   if (analytics) {
     loadAnalytics();
+    loadGtm();
+    loadPys();
   } else {
     disableAnalytics();
-    // Already loaded in this page view: only a reload guarantees gtag is gone.
-    if (analyticsLoaded) {
+    // Already loaded in this page view: only a reload guarantees the tags are gone.
+    if (analyticsLoaded || gtmLoaded || pysLoaded || typeof window.fbq === 'function') {
       location.reload();
       return;
     }
@@ -176,13 +244,19 @@ function init() {
   banner = document.getElementById('kdc-cookie-banner');
   if (!banner) return;
   gaId = (banner.getAttribute('data-ga-id') || '').trim();
+  gtmId = (banner.getAttribute('data-gtm-id') || '').trim();
+  pysActive = banner.getAttribute('data-pys') === '1';
+  trackers = banner.getAttribute('data-trackers') === '1';
 
   state = readConsent();
-  // A "yes" saved while no GA ID existed (preview banner) must not switch GA on later.
-  if (state && state.analytics && !state.g && GA_ID_PATTERN.test(gaId)) state = null;
+  // A "yes" saved while no tracker existed (preview banner) must not switch tracking on later.
+  if (state && state.analytics && !state.g && trackers) state = null;
 
   if (state && state.analytics) {
     loadAnalytics();
+    loadGtm();
+    // PixelYourSite loads itself on this page: the server already sees the consent cookie.
+    if (pysActive) pysLoaded = true;
   } else {
     disableAnalytics(); // also cleans cookies left by an earlier consent
     if (!state) showBanner(false);
@@ -206,6 +280,7 @@ function init() {
     get: () => (state ? { analytics: state.analytics, timestamp: state.t } : null),
     has: (category) => category === 'analytics' && !!(state && state.analytics),
     open: () => showBanner(true),
+    trackLead: trackLead,
   };
 }
 

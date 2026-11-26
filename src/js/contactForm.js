@@ -151,6 +151,10 @@ function initFormInstance(wrapper) {
 
     if (result.ok) {
       showMessage(messagesContainer, 'success', result.message || msg('success', 'Dziękujemy! Wiadomość została wysłana.'));
+      // Lead event for GA4 / Meta / GTM; sent only with the visitor's consent (consent.js)
+      if (window.kdcConsent && typeof window.kdcConsent.trackLead === 'function') {
+        window.kdcConsent.trackLead(form.closest('.trip-contact-form--modal') ? 'trip_popup' : 'trip');
+      }
       form.reset();
 
       // Remove all error states after reset

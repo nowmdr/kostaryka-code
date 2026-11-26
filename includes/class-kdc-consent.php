@@ -1,6 +1,15 @@
 <?php
 /**
- * Kostaryka Code - cookie consent (Google Analytics 4 only after the visitor agrees).
+ * Kostaryka Code - cookie consent (analytics and marketing tags only after the visitor agrees).
+ *
+ * One consent ("Akceptuję") covers everything non-essential (owner decision 2026-11-26):
+ * - PixelYourSite (GA4 + Meta Pixel, configured in its own settings) is held back through its
+ *   GDPR API: the filters pys_disable_by_gdpr / pys_disable_all_cookie return true until the
+ *   kdc_consent cookie holds a "yes". PixelYourSite's "GDPR AJAX" option must be on, so the
+ *   check runs through admin-ajax and works behind a page cache. consent.js calls
+ *   window.pys.Utils.loadPixels() right after "Akceptuję".
+ * - Google Tag Manager container (field kdc_gtm_id or constant KDC_GTM_ID), loaded by consent.js.
+ * - Our own GA4 loader (field kdc_ga_measurement_id): leave it empty while PixelYourSite sends GA4.
  *
  * - The measurement ID comes from the ACF options page "Ustawienia Globalne" (field
  *   kdc_ga_measurement_id) or, if defined, from the constant KDC_GA_MEASUREMENT_ID in
@@ -23,7 +32,9 @@ class Kostaryka_Consent
     const OPTIONS_PAGE_SLUG = "global-settings";
     const DEFAULT_POLICY_PATH = "/polityka-prywatnosci/";
     const DEFAULT_TITLE = "Pliki cookies";
-    const DEFAULT_TEXT = "Za Twoją zgodą włączymy Google Analytics, aby sprawdzać, jak korzystasz ze strony, i ją ulepszać. Bez zgody nie zbieramy tych danych, a strona działa tak samo. Wybór możesz zmienić w każdej chwili.";
+    const DEFAULT_TEXT = "Za Twoją zgodą włączymy narzędzia analityczne i marketingowe Google (Analytics, Tag Manager) oraz Meta (Piksel Meta), aby sprawdzać, jak korzystasz ze strony, i mierzyć skuteczność naszych reklam. Bez zgody nie zbieramy tych danych, a strona działa tak samo. Wybór możesz zmienić w każdej chwili.";
+    const COOKIE_NAME = "kdc_consent";
+    const COOKIE_SCHEMA = 1;
 
     public static function init()
     {
@@ -31,6 +42,40 @@ class Kostaryka_Consent
         add_action("wp_enqueue_scripts", [__CLASS__, "enqueue"], 20);
         add_action("wp_footer", [__CLASS__, "render_banner"], 5);
         add_shortcode("kdc_cookie_settings", [__CLASS__, "shortcode_settings"]);
+
+        // PixelYourSite GDPR API: no pixels and no PixelYourSite cookies without consent
+        add_filter("pys_disable_by_gdpr", [__CLASS__, "pys_block"], 20);
+        add_filter("pys_disable_all_cookie", [__CLASS__, "pys_block"], 20);
+    }
+
+    /**
+     * Filter callback for PixelYourSite: true (= disabled) while there is no valid consent.
+     * Runs on page render and in PixelYourSite's ajax check (pys_get_gdpr_filters_values).
+     */
+    public static function pys_block($disabled)
+    {
+        return (bool) $disabled || !self::has_consent();
+    }
+
+    /**
+     * Server-side reading of the consent cookie written by consent.js:
+     * {"v":1,"analytics":true,"g":1,"t":...}. A "yes" saved while no tracker was configured
+     * (g = 0, preview banner) does not count.
+     */
+    public static function has_consent()
+    {
+        if (empty($_COOKIE[self::COOKIE_NAME])) {
+            return false;
+        }
+        $data = json_decode(wp_unslash($_COOKIE[self::COOKIE_NAME]), true);
+        if (!is_array($data)) {
+            $data = json_decode(rawurldecode(wp_unslash($_COOKIE[self::COOKIE_NAME])), true);
+        }
+
+        return is_array($data) &&
+            (int) ($data["v"] ?? 0) === self::COOKIE_SCHEMA &&
+            ($data["analytics"] ?? false) === true &&
+            (int) ($data["g"] ?? 0) === 1;
     }
 
     /* ------------------------------------------------------------------
@@ -53,7 +98,7 @@ class Kostaryka_Consent
                     "name" => "",
                     "type" => "message",
                     "message" =>
-                        "Google Analytics uruchamia się dopiero po kliknięciu \"Akceptuję\" w banerze cookies. Dopóki pole z ID jest puste, analityka jest wyłączona, a baner wyświetla się tylko przy włączonym przełączniku poniżej. ID można zamiast tego zdefiniować w wp-config.php jako KDC_GA_MEASUREMENT_ID (stała ma pierwszeństwo).",
+                        "Google Analytics, Piksel Meta (wtyczka PixelYourSite) i Google Tag Manager uruchamiają się dopiero po kliknięciu \"Akceptuję\" w banerze cookies. GA4 i Piksel Meta ustawia się we wtyczce PixelYourSite (opcja \"GDPR AJAX\" musi być włączona); wtedy pole \"ID pomiaru Google Analytics 4\" poniżej zostaw puste, żeby GA nie liczył wizyt podwójnie. Baner wyświetla się, gdy działa PixelYourSite, jest ustawione ID GTM lub GA, albo przy włączonym przełączniku poniżej. ID można też zdefiniować w wp-config.php jako KDC_GTM_ID i KDC_GA_MEASUREMENT_ID (stała ma pierwszeństwo).",
                     "esc_html" => 1,
                 ],
                 [
@@ -97,6 +142,15 @@ class Kostaryka_Consent
                         "Format: G-XXXXXXXXXX (Google Analytics → Administracja → Strumienie danych).",
                     "placeholder" => "G-XXXXXXXXXX",
                 ],
+                [
+                    "key" => "field_kdc_gtm_id",
+                    "label" => "ID kontenera Google Tag Manager",
+                    "name" => "kdc_gtm_id",
+                    "type" => "text",
+                    "instructions" =>
+                        "Format: GTM-XXXXXXX. Kontener ładuje się dopiero po zgodzie. Pole puste: GTM wyłączony.",
+                    "placeholder" => "GTM-XXXXXXX",
+                ],
             ],
             "location" => [
                 [
@@ -129,6 +183,37 @@ class Kostaryka_Consent
     }
 
     /**
+     * Google Tag Manager container ID or an empty string. Only the form GTM-XXXXXXX is accepted.
+     */
+    public static function gtm_id()
+    {
+        $id =
+            defined("KDC_GTM_ID") && KDC_GTM_ID
+                ? KDC_GTM_ID
+                : get_option("options_kdc_gtm_id", "");
+
+        $id = strtoupper(trim((string) $id));
+
+        return preg_match("/^GTM-[A-Z0-9]{4,12}$/", $id) ? $id : "";
+    }
+
+    /**
+     * PixelYourSite (free or Pro) is active and will wait for our consent.
+     */
+    public static function pys_active()
+    {
+        return defined("PYS_FREE_VERSION") || defined("PYS_VERSION");
+    }
+
+    /**
+     * Something non-essential is configured (a "yes" then gets g = 1 in the cookie).
+     */
+    public static function has_trackers()
+    {
+        return self::ga_id() !== "" || self::gtm_id() !== "" || self::pys_active();
+    }
+
+    /**
      * The banner is needed only when something non-essential can run, on the public site.
      */
     public static function enabled()
@@ -146,7 +231,7 @@ class Kostaryka_Consent
 
         return (bool) apply_filters(
             "kdc_consent_enabled",
-            self::ga_id() !== "" || self::banner_without_id(),
+            self::has_trackers() || self::banner_without_id(),
         );
     }
 
@@ -235,7 +320,7 @@ class Kostaryka_Consent
             return;
         }
         ?>
-        <div id="kdc-cookie-banner" class="kdc-cookie" role="region" aria-label="Zgoda na pliki cookies" data-ga-id="<?php echo esc_attr(self::ga_id()); ?>" hidden>
+        <div id="kdc-cookie-banner" class="kdc-cookie" role="region" aria-label="Zgoda na pliki cookies" data-ga-id="<?php echo esc_attr(self::ga_id()); ?>" data-gtm-id="<?php echo esc_attr(self::gtm_id()); ?>" data-pys="<?php echo self::pys_active() ? "1" : "0"; ?>" data-trackers="<?php echo self::has_trackers() ? "1" : "0"; ?>" hidden>
             <div class="kdc-cookie__text">
                 <p class="kdc-cookie__title"><?php echo esc_html(self::title()); ?></p>
                 <p class="kdc-cookie__desc">
