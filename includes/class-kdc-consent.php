@@ -50,11 +50,23 @@ class Kostaryka_Consent
 
     /**
      * Filter callback for PixelYourSite: true (= disabled) while there is no valid consent.
-     * Runs on page render and in PixelYourSite's ajax check (pys_get_gdpr_filters_values).
+     *
+     * Page HTML is always rendered as "no consent", so a page cache (FlyingPress, since
+     * 2026-11-26) stores the same safe HTML for every visitor and never serves a consenting
+     * visitor's render to others. The per-visitor decision comes from PixelYourSite's own
+     * uncached requests: the GDPR AJAX check (pys_get_gdpr_filters_values, admin-ajax) and its
+     * REST endpoint (pys/v1/dynamic-options).
      */
     public static function pys_block($disabled)
     {
-        return (bool) $disabled || !self::has_consent();
+        if ((bool) $disabled) {
+            return true;
+        }
+        $per_visitor_request = wp_doing_ajax() || (defined("REST_REQUEST") && REST_REQUEST);
+        if (!$per_visitor_request) {
+            return true;
+        }
+        return !self::has_consent();
     }
 
     /**
