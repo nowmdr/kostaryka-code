@@ -1,0 +1,23 @@
+/**
+ * Desktop mega menu "Nasza oferta": photo crossfade when the country tab changes (src/js/menu.js).
+ * The photo keeps its Breakdance size; object-fit covers the frame, so photos of any ratio fit.
+ */
+.kdc-menu-photo {
+  object-fit: cover;
+  transition: opacity 160ms ease;
+}
+
+.kdc-menu-photo--hidden {
+  opacity: 0;
+}
+
+/* The country tabs open a page on click */
+.breakdance-dropdown-custom-content .custom-tabs .js-tab {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kdc-menu-photo {
+    transition: none;
+  }
+}

@@ -3,7 +3,7 @@
  * Plugin Name: Kostaryka Code
  * Plugin URI: https://kostaryka.pl
  * Description: Interaktywna mapa lokacji dla Custom Post Type "Wyprawy" z Leaflet.js i OpenStreetMap
- * Version: 2.0.0
+ * Version: 2.4.0
  * Author: Jauhien
  * Author URI: https://kostaryka.pl
  * License: GPL v2 or later
@@ -19,7 +19,7 @@ if (!defined("ABSPATH")) {
 }
 
 // Definicja stałych
-define("KOSTARYKA_TRIP_MAP_VERSION", "2.0.0");
+define("KOSTARYKA_TRIP_MAP_VERSION", "2.4.0");
 define("KOSTARYKA_TRIP_MAP_PLUGIN_DIR", plugin_dir_path(__FILE__));
 define("KOSTARYKA_TRIP_MAP_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -30,6 +30,16 @@ Kostaryka_Forms::init();
 // Zgoda na cookies (Google Analytics dopiero po akceptacji)
 require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-consent.php";
 Kostaryka_Consent::init();
+
+// Menu "Nasza oferta": country photos (Ustawienia Globalne → Menu), country tabs open their page
+require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-menu.php";
+Kostaryka_Menu::init();
+require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-post-lightbox.php";
+Kostaryka_Post_Lightbox::init();
+
+// Crop point per photo ("Punkt kadrowania"): admin control + CSS on single trips
+require_once KOSTARYKA_TRIP_MAP_PLUGIN_DIR . "includes/class-kdc-focal.php";
+Kostaryka_Focal::init();
 
 /**
  * Główna klasa pluginu

@@ -1,0 +1,76 @@
+/* Crop point control (admin only; see src/js/admin-focal.js) */
+.kdc-focal {
+  max-width: 320px;
+}
+
+.kdc-focal.is-saving {
+  opacity: 0.7;
+}
+
+.kdc-focal__label {
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+
+.kdc-focal__stage {
+  position: relative;
+  overflow: hidden;
+  line-height: 0;
+  cursor: crosshair;
+  border-radius: 4px;
+  background: #f0f0f1;
+  user-select: none;
+}
+
+.kdc-focal__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+/* the part of the photo a 4:3 tile shows; the rest is dimmed */
+.kdc-focal__frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed #fff;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.kdc-focal__dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ffcf00;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.kdc-focal__dot.is-default {
+  opacity: 0.55;
+}
+
+.kdc-focal__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.kdc-focal__hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #646970;
+}
+
+/* ACF gallery side panel: little room, the hint is already in the row description */
+.acf-gallery-side-data .kdc-focal__hint {
+  display: none;
+}
