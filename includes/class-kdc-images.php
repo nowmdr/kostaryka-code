@@ -37,6 +37,37 @@ class Kostaryka_Images
         add_filter("flying_press_optimization:after", [__CLASS__, "cap_mobile_sizes"], 20);
         // After the WebP rewrite (30), so src and srcset hold the same URLs.
         add_filter("flying_press_optimization:after", [__CLASS__, "smaller_fallback_src"], 40);
+        // First thing in <head>: must run before imagesloaded.pkgd.min.js defines the global.
+        add_action("wp_head", [__CLASS__, "print_lazy_guard"], 1);
+    }
+
+    /**
+     * Breakdance entrance animations (plugin/animations/entrance/js/entrance.js) call
+     * imagesLoaded(document.body) to refresh ScrollTrigger once every image is loaded.
+     * imagesLoaded downloads each image through a proxy Image(), which ignores
+     * loading="lazy": on a page with entrance animations every photo of every slider and
+     * gallery was downloaded at start (home on a phone in Chrome: 46 images, 4.2 MB before
+     * any scrolling; Panama trip: 60 images, 4.8 MB).
+     *
+     * This guard wraps the global imagesLoaded when the library defines it. A call for the
+     * whole body or html gets only images that are not lazy or already loaded; lazy images
+     * load when the visitor gets near them (browser native lazy loading). A few gallery
+     * images have no width/height and can move the layout when they load later; for those
+     * ScrollTrigger is refreshed (debounced). Calls on other elements (galleries,
+     * sliders, isotope) are unchanged.
+     */
+    public static function print_lazy_guard()
+    {
+        if (is_admin() || (defined("KDC_LAZY_GUARD_DISABLE") && KDC_LAZY_GUARD_DISABLE)) {
+            return;
+        }
+        $js = <<<'JS'
+(function(){var real,timer;function refresh(){clearTimeout(timer);timer=setTimeout(function(){var st=window.ScrollTrigger;if(st&&st.refresh){st.refresh();}},400);}
+try{Object.defineProperty(window,"imagesLoaded",{configurable:true,get:function(){return real;},set:function(fn){if(typeof fn!=="function"){real=fn;return;}
+var w=function(el){var a=Array.prototype.slice.call(arguments);if(el===document.body||el===document.documentElement){a[0]=Array.prototype.filter.call(el.querySelectorAll("img"),function(i){if(i.loading==="lazy"&&!i.complete){if(!i.getAttribute("width")||!i.getAttribute("height")){i.addEventListener("load",refresh,{once:true});}return false;}return true;});}return fn.apply(this,a);};
+for(var k in fn){if(Object.prototype.hasOwnProperty.call(fn,k)){w[k]=fn[k];}}w.prototype=fn.prototype;real=w;}});}catch(e){}})();
+JS;
+        echo "<script id=\"kdc-lazy-guard\">" . $js . "</script>\n";
     }
 
     /**
