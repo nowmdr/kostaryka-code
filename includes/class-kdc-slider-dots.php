@@ -38,9 +38,10 @@ class Kostaryka_Slider_Dots
      * 62 px below it at 1920x1080, 157 px at 2560x1300, and on tablets the dots sat under the
      * cookie banner; on the "Panama" slide (taller card) they touched the button.
      *
-     * From 768 px up this script puts the dots inside the active card, centred in its bottom
-     * padding and centred horizontally on the card (layout offsets, so slide transforms and
-     * entrance animations do not matter). It runs again on slide change, Swiper resize, window
+     * From 768 px up this script puts the dots 16 px below the active card and centred on it,
+     * as in the Figma frame (card 567x438, dot row at y 454, centred). Layout offsets are used,
+     * so slide transforms and entrance animations do not matter. (2.7.5 put the dots inside the
+     * card; the owner rejected that on 2026-11-26.) It runs again on slide change, Swiper resize, window
      * load, web fonts ready and card size changes. Below 768 px the CSS rule stays in charge.
      *
      * Switch off: define KDC_SLIDER_DOTS_POSITION_DISABLE as true in wp-config.php.
@@ -57,8 +58,7 @@ function place(root){var sw=root.querySelector(".swiper"),s=sw&&sw.swiper,pag=ro
 var st=pag.style;if(window.innerWidth<768){st.top="";st.bottom="";st.left="";st.right="";return;}
 var slide=s.slides[s.activeIndex],card=slide&&slide.querySelector(".bde-div"),par=pag.offsetParent;if(!card||!par)return;
 var c=off(card,par),inSlide=off(card,slide),swo=off(sw,par);if(!c)return;
-var pad=parseFloat(getComputedStyle(card).paddingBottom)||0;
-var top=c.t+card.offsetHeight-pad/2-pag.offsetHeight/2;
+var top=c.t+card.offsetHeight+16;
 var left=(inSlide&&swo?inSlide.l+swo.l:c.l)+card.offsetWidth/2-pag.offsetWidth/2;
 st.top=Math.round(top)+"px";st.bottom="auto";st.left=Math.round(left)+"px";st.right="auto";}
 function hook(root,tries){var sw=root.querySelector(".swiper");if(!sw||!sw.swiper){if(tries<50)setTimeout(function(){hook(root,tries+1);},100);return;}
