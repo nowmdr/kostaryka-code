@@ -305,4 +305,4 @@ Mail delivery (not confirmed: a real submission on 2026-11-11 returned success, 
 - Breakdance's `sizes="(max-width: Npx) 100vw, Npx"` (and FlyingPress preload `imagesizes`) gets the rule `(max-width: 767px) 50vw, ` in front: a 3x phone picks the ~768 px file instead of 1536 px (about 2x density).
 - FlyingPress writes `sizes="auto"` without a fallback on lazy images; browsers without `sizes=auto` support (Safari, every browser on iPhone) took the largest file. They now get `auto, (max-width: 767px) 50vw, 100vw`.
 - Checked on the cached HTML before release: home 39 attributes changed, `/oferta/panama/` 68; a second pass changes nothing.
-
+- **2.6.1:** in the phone copy of the FlyingPress cache (`cache_mobile` on; built with an iPhone user agent, so `wp_is_mobile()` is true) a bare `sizes="auto"` becomes `(max-width: 767px) 50vw, 100vw` without `auto`: WebKit supports `sizes=auto` and took ~3x the shown width (1152–1536 px files) on a 3x iPhone; now ~2x (768 px). The desktop copy keeps `auto` with the fallback.

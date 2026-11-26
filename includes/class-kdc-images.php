@@ -58,14 +58,15 @@ class Kostaryka_Images
             return $html;
         }
 
-        // FlyingPress writes sizes="auto" (no fallback) on lazy images. Browsers without
-        // sizes=auto support (Safari on iPhone, so also Chrome on iPhone) then assume 100vw and
-        // take the largest file. Keep "auto" first and add a fallback for them.
-        $auto = preg_replace(
-            '/(\ssizes=)(["\'])auto\2/i',
-            '$1$2auto, ' . self::MOBILE_RULE . '100vw$2',
-            $result
-        );
+        // FlyingPress writes sizes="auto" (no fallback) on lazy images.
+        // - Phone copy of the cache (FlyingPress "cache_mobile", built with a phone user agent,
+        //   wp_is_mobile() true): drop "auto". With "auto" a 3x phone takes ~3x the shown width
+        //   (the 1152-1536 px file); the explicit rule caps it at ~2x (the 768 px file).
+        // - Desktop copy: keep "auto" first and add a fallback for browsers without sizes=auto.
+        $replacement = function_exists("wp_is_mobile") && wp_is_mobile()
+            ? '$1$2' . self::MOBILE_RULE . '100vw$2'
+            : '$1$2auto, ' . self::MOBILE_RULE . '100vw$2';
+        $auto = preg_replace('/(\ssizes=)(["\'])auto\2/i', $replacement, $result);
 
         return is_string($auto) ? $auto : $result;
     }
