@@ -3,7 +3,7 @@
  * Plugin Name: Kostaryka Code
  * Plugin URI: https://kostaryka.pl
  * Description: Interaktywna mapa lokacji dla Custom Post Type "Wyprawy" z Leaflet.js i OpenStreetMap
- * Version: 2.8.1
+ * Version: 2.8.2
  * Author: Jauhien
  * Author URI: https://kostaryka.pl
  * License: GPL v2 or later
@@ -19,7 +19,7 @@ if (!defined("ABSPATH")) {
 }
 
 // Definicja stałych
-define("KOSTARYKA_TRIP_MAP_VERSION", "2.8.1");
+define("KOSTARYKA_TRIP_MAP_VERSION", "2.8.2");
 define("KOSTARYKA_TRIP_MAP_PLUGIN_DIR", plugin_dir_path(__FILE__));
 define("KOSTARYKA_TRIP_MAP_PLUGIN_URL", plugin_dir_url(__FILE__));
 
@@ -70,6 +70,22 @@ class Kostaryka_Trip_Map
      * Singleton instance
      */
     private static $instance = null;
+
+    /**
+     * Slugs of pages that show trip tiles with the "Szybki podgląd" button (popup 399, map).
+     * Checked on the live site 2026-11-27. A new page with trip tiles must be added here,
+     * otherwise its button opens an empty popup. Home page and single "oferta" load the
+     * script through their own conditions.
+     */
+    const TRIP_TILE_PAGES = [
+        "oferta",
+        "kontakt",
+        "o-nas",
+        "przewodnik",
+        "kostaryka",
+        "panama",
+        "nikaragua",
+    ];
 
     /**
      * Pobierz instancję
@@ -152,7 +168,7 @@ class Kostaryka_Trip_Map
 
     /**
      * Warunkowe ładowanie skryptów
-     * Ładujemy tylko na: homepage, single oferta, strona oferta
+     * Ładujemy tylko na: homepage, single oferta, strony z TRIP_TILE_PAGES
      */
     public function enqueue_scripts()
     {
@@ -168,13 +184,9 @@ class Kostaryka_Trip_Map
             $should_load = true;
         }
 
-        // 3. Strona ze slug "oferta"
-        if (is_page("oferta")) {
-            $should_load = true;
-        }
-
-        // 4. Strona ze slug "kontakt"
-        if (is_page("kontakt")) {
+        // 3. Strony z kafelkami wypraw (przycisk "Szybki podgląd" → popup 399 z mapą).
+        // Bez skryptu Breakdance otwiera pusty popup. Nowa strona z kafelkami = dopisać jej slug tutaj.
+        if (is_page(self::TRIP_TILE_PAGES)) {
             $should_load = true;
         }
 
