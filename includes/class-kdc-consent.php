@@ -9,13 +9,12 @@
  *   check runs through admin-ajax and works behind a page cache. consent.js calls
  *   window.pys.Utils.loadPixels() right after "Akceptuję".
  * - Google Tag Manager container (field kdc_gtm_id or constant KDC_GTM_ID), loaded by consent.js.
- * - Our own GA4 loader (field kdc_ga_measurement_id): leave it empty while PixelYourSite sends GA4.
+ * - Our own GA4 loader: only through the constant KDC_GA_MEASUREMENT_ID (field removed in 2.8.0;
+ *   GA4 is set in PixelYourSite).
  *
- * - The measurement ID comes from the ACF options page "Ustawienia Globalne" (field
- *   kdc_ga_measurement_id) or, if defined, from the constant KDC_GA_MEASUREMENT_ID in
- *   wp-config.php (the constant wins). No ID = no analytics. The banner is then shown only
- *   while the switch "Pokaż baner także bez ID" is on (temporary default: on, so the look
- *   can be checked before Google Analytics exists; the buttons only save the choice).
+ * - With no tracker (PixelYourSite off, no GTM ID, no GA constant) the banner is shown only
+ *   while the switch "Pokaż baner także bez narzędzi śledzących" is on (the buttons then
+ *   only save the choice).
  * - This file only prints the banner markup and loads dist/consent.js + dist/consent.css.
  *   The script itself decides: nothing from Google is requested before "Akceptuję".
  * - The banner is printed on every front-end page (not only where main.js is loaded).
@@ -110,7 +109,7 @@ class Kostaryka_Consent
                     "name" => "",
                     "type" => "message",
                     "message" =>
-                        "Google Analytics, Piksel Meta (wtyczka PixelYourSite) i Google Tag Manager uruchamiają się dopiero po kliknięciu \"Akceptuję\" w banerze cookies. GA4 i Piksel Meta ustawia się we wtyczce PixelYourSite (opcja \"GDPR AJAX\" musi być włączona); wtedy pole \"ID pomiaru Google Analytics 4\" poniżej zostaw puste, żeby GA nie liczył wizyt podwójnie. Baner wyświetla się, gdy działa PixelYourSite, jest ustawione ID GTM lub GA, albo przy włączonym przełączniku poniżej. ID można też zdefiniować w wp-config.php jako KDC_GTM_ID i KDC_GA_MEASUREMENT_ID (stała ma pierwszeństwo).",
+                        "Google Analytics, Piksel Meta (wtyczka PixelYourSite) i Google Tag Manager uruchamiają się dopiero po kliknięciu \"Akceptuję\" w banerze cookies. Google Analytics 4 i Piksel Meta ustawia się wyłącznie we wtyczce PixelYourSite (opcja \"GDPR AJAX\" musi być włączona). Baner wyświetla się, gdy działa PixelYourSite lub jest ustawione ID GTM, albo przy włączonym przełączniku poniżej. ID GTM można też zdefiniować w wp-config.php jako KDC_GTM_ID (stała ma pierwszeństwo).",
                     "esc_html" => 1,
                 ],
                 [
@@ -135,24 +134,15 @@ class Kostaryka_Consent
                 ],
                 [
                     "key" => "field_kdc_consent_preview",
-                    "label" => "Pokaż baner także bez ID Google Analytics",
+                    "label" => "Pokaż baner także bez narzędzi śledzących",
                     "name" => "kdc_consent_banner_without_id",
                     "type" => "true_false",
                     "instructions" =>
-                        "Włączone: baner cookies wyświetla się, nawet gdy ID Google Analytics jest puste (do sprawdzenia wyglądu; przyciski tylko zapamiętują wybór). Wyłączone: bez ID baner się nie wyświetla. Dopóki ustawienie nie zostanie zapisane, baner jest pokazywany jak przy włączonym.",
+                        "Włączone: baner cookies wyświetla się, nawet gdy PixelYourSite jest wyłączony, a ID GTM puste (do sprawdzenia wyglądu; przyciski tylko zapamiętują wybór). Wyłączone: wtedy baner się nie wyświetla. Dopóki ustawienie nie zostanie zapisane, baner jest pokazywany jak przy włączonym.",
                     "default_value" => 1,
                     "ui" => 1,
                     "ui_on_text" => "Tak",
                     "ui_off_text" => "Nie",
-                ],
-                [
-                    "key" => "field_kdc_ga_measurement_id",
-                    "label" => "ID pomiaru Google Analytics 4",
-                    "name" => "kdc_ga_measurement_id",
-                    "type" => "text",
-                    "instructions" =>
-                        "Format: G-XXXXXXXXXX (Google Analytics → Administracja → Strumienie danych).",
-                    "placeholder" => "G-XXXXXXXXXX",
                 ],
                 [
                     "key" => "field_kdc_gtm_id",
@@ -181,13 +171,14 @@ class Kostaryka_Consent
 
     /**
      * GA4 measurement ID or an empty string. Only the form G-XXXXXXXX is accepted.
+     *
+     * Since 2.8.0 Google Analytics is set only in PixelYourSite (owner decision 2026-11-27):
+     * the field in "Ustawienia Globalne" is gone and an old stored value is ignored. The
+     * constant KDC_GA_MEASUREMENT_ID still works as an emergency switch.
      */
     public static function ga_id()
     {
-        $id =
-            defined("KDC_GA_MEASUREMENT_ID") && KDC_GA_MEASUREMENT_ID
-                ? KDC_GA_MEASUREMENT_ID
-                : get_option("options_kdc_ga_measurement_id", "");
+        $id = defined("KDC_GA_MEASUREMENT_ID") && KDC_GA_MEASUREMENT_ID ? KDC_GA_MEASUREMENT_ID : "";
 
         $id = strtoupper(trim((string) $id));
 
